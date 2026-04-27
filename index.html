@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Credizona Reset - Motor de Plan</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #050914;
+      color: white;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+    }
+
+    h1 {
+      font-size: 42px;
+      color: #5cff70;
+      margin-bottom: 10px;
+    }
+
+    h2 {
+      color: #ffffff;
+      margin-top: 30px;
+    }
+
+    .card {
+      background: #101b38;
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      margin-top: 15px;
+      font-weight: bold;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 12px;
+      margin-top: 6px;
+      border-radius: 8px;
+      border: none;
+      font-size: 16px;
+      box-sizing: border-box;
+    }
+
+    button {
+      width: 100%;
+      padding: 16px;
+      margin-top: 20px;
+      background: #5cff70;
+      color: #050914;
+      border: none;
+      border-radius: 10px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: transparent;
+      color: #5cff70;
+      border: 1px solid #5cff70;
+    }
+
+    .debt {
+      border: 1px solid rgba(255,255,255,0.15);
+      padding: 15px;
+      border-radius: 12px;
+      margin-top: 15px;
+      background: #071225;
+    }
+
+    .result {
+      background: #0c182f;
+      border: 2px solid #5cff70;
+      border-radius: 16px;
+      padding: 24px;
+      margin-top: 30px;
+      display: none;
+    }
+
+    .result h2 {
+      color: #5cff70;
+    }
+
+    .warning {
+      color: #ff7676;
+      font-weight: bold;
+    }
+
+    .ok {
+      color: #5cff70;
+      font-weight: bold;
+    }
+
+    .highlight {
+      background: rgba(92,255,112,0.1);
+      border-left: 4px solid #5cff70;
+      padding: 12px;
+      margin: 12px 0;
+    }
+
+    ul {
+      padding-left: 20px;
+    }
+
+    li {
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>Credizona Reset</h1>
+    <p>Motor MVP para generar un plan de salida de deudas.</p>
+
+    <div class="card">
+      <h2>Datos generales</h2>
+
+      <label>Ingreso mensual</label>
+      <input type="number" id="income" placeholder="Ej: 45000" />
+
+      <label>Gastos fijos mensuales</label>
+      <input type="number" id="expenses" placeholder="Ej: 30000" />
+
+      <label>Monto extra disponible para pagar deudas</label>
+      <input type="number" id="extra" placeholder="Ej: 5000" />
+
+      <label>Objetivo principal</label>
+      <select id="goal">
+        <option value="salir_deudas">Salir de deudas lo antes posible</option>
+        <option value="ordenarme">Ordenarme y dejar de perder plata</option>
+        <option value="volver_credito">Volver a acceder a crédito</option>
+      </select>
+
+      <label>Score Equifax / crediticio aproximado</label>
+      <input type="number" id="creditScore" placeholder="Ej: 579" />
+
+      <label>¿Equifax muestra mora o atrasos?</label>
+      <select id="equifaxMora">
+        <option value="no">No</option>
+        <option value="si">Sí</option>
+      </select>
+
+      <label>¿Tuviste muchas consultas de crédito recientes?</label>
+      <select id="creditChecks">
+        <option value="no">No</option>
+        <option value="si">Sí</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <h2>Deudas</h2>
+      <div id="debts"></div>
+
+      <button class="secondary" onclick="addDebt()">+ Agregar deuda</button>
+      <button onclick="generatePlan()">Generar plan</button>
+    </div>
+
+    <div id="result" class="result"></div>
+  </div>
+
+  <script>
+    let debtCount = 0;
+
+    function addDebt() {
+      debtCount++;
+
+      const div = document.createElement("div");
+      div.className = "debt";
+
+      div.innerHTML = `
+        <h3>Deuda ${debtCount}</h3>
+
+        <label>Nombre de la deuda</label>
+        <input type="text" class="debtName" placeholder="Ej: Tarjeta Santander" />
+
+        <label>Tipo de deuda</label>
+        <select class="debtType">
+          <option value="tarjeta">Tarjeta</option>
+          <option value="prestamo">Préstamo</option>
+          <option value="informal">Préstamo informal</option>
+          <option value="servicio">Servicio / otro</option>
+        </select>
+
+        <label>Saldo total</label>
+        <input type="number" class="debtBalance" placeholder="Ej: 50000" />
+
+        <label>Pago mínimo o cuota mensual</label>
+        <input type="number" class="debtMinimum" placeholder="Ej: 5000" />
+
+        <label>Tasa mensual estimada (%) - si la sabe</label>
+        <input type="number" class="debtRate" placeholder="Ej: 7.5" />
+
+        <label>Estado</label>
+        <select class="debtStatus">
+          <option value="al_dia">Al día</option>
+          <option value="atraso">Atraso</option>
+          <option value="mora">Mora</option>
+        </select>
+
+        <label>Días de atraso</label>
+        <input type="number" class="debtDelay" placeholder="Ej: 30" />
+      `;
+
+      document.getElementById("debts").appendChild(div);
+    }
+
+    function getDebts() {
+      const debtElements = document.querySelectorAll(".debt");
+
+      return Array.from(debtElements).map((el, index) => {
+        return {
+          name: el.querySelector(".debtName").value || `Deuda ${index + 1}`,
+          type: el.querySelector(".debtType").value,
+          balance: Number(el.querySelector(".debtBalance").value || 0),
+          minimum: Number(el.querySelector(".debtMinimum").value || 0),
+          rate: Number(el.querySelector(".debtRate").value || 0),
+          status: el.querySelector(".debtStatus").value,
+          delay: Number(el.querySelector(".debtDelay").value || 0)
+        };
+      }).filter(d => d.balance > 0);
+    }
+
+    function calculateRisk(user, debts, freeCashFlow) {
+      let score = 0;
+
+      if (freeCashFlow < 0) score += 30;
+      else if (freeCashFlow < user.income * 0.10) score += 15;
+
+      if (debts.length >= 4) score += 15;
+
+      if (debts.some(d => d.status === "mora")) score += 30;
+      else if (debts.some(d => d.status === "atraso")) score += 20;
+
+      if (debts.some(d => d.type === "tarjeta")) score += 10;
+      if (debts.some(d => d.type === "informal")) score += 15;
+
+      if (user.extra <= 0) score += 15;
+
+      if (user.equifaxMora === "si") score += 30;
+      if (user.creditChecks === "si") score += 10;
+
+      if (user.creditScore > 0 && user.creditScore < 550) score += 20;
+      else if (user.creditScore >= 550 && user.creditScore < 650) score += 10;
+
+      let level = "";
+
+      if (score <= 25) level = "Riesgo bajo";
+      else if (score <= 50) level = "Riesgo medio";
+      else if (score <= 75) level = "Riesgo alto";
+      else level = "Riesgo crítico";
+
+      return { score, level };
+    }
+
+    function choosePriorityDebt(debts, user) {
+      const moraDebts = debts.filter(d => d.status === "mora");
+
+      if (moraDebts.length > 0) {
+        moraDebts.sort((a, b) => {
+          if (b.delay !== a.delay) return b.delay - a.delay;
+          return b.balance - a.balance;
+        });
+
+        return {
+          debt: moraDebts[0],
+          method: "Frenar daño crediticio",
+          reason: "Esta deuda está en mora. Tu prioridad no es optimizar intereses: es evitar que siga dañando tu perfil."
+        };
+      }
+
+      const delayedDebts = debts.filter(d => d.status === "atraso");
+
+      if (delayedDebts.length > 0) {
+        delayedDebts.sort((a, b) => {
+          if (b.delay !== a.delay) return b.delay - a.delay;
+          return b.balance - a.balance;
+        });
+
+        return {
+          debt: delayedDebts[0],
+          method: "Regularizar atraso",
+          reason: "Esta deuda está atrasada. Antes de acelerar pagos, conviene evitar que pase a mora."
+        };
+      }
+
+      const debtsWithRate = debts.filter(d => d.rate > 0);
+
+      if (debtsWithRate.length > 0) {
+        debtsWithRate.sort((a, b) => b.rate - a.rate);
+
+        return {
+          debt: debtsWithRate[0],
+          method: "Método tasa alta",
+          reason: "Esta deuda tiene la tasa más alta. Es la que más dinero te drena mes a mes."
+        };
+      }
+
+      const sortedByBalance = [...debts].sort((a, b) => a.balance - b.balance);
+
+      return {
+        debt: sortedByBalance[0],
+        method: "Método bola de nieve",
+        reason: "Como no tenemos tasas claras, conviene eliminar primero la deuda más chica para generar avance rápido."
+      };
+    }
+
+    function chooseStrategy(freeCashFlow, risk, user) {
+      if (freeCashFlow < 0 || risk.level === "Riesgo crítico") {
+        return {
+          name: "Estrategia de estabilización",
+          description: "Antes de atacar agresivamente una deuda, tenés que cerrar el agujero mensual."
+        };
+      }
+
+      if (user.goal === "volver_credito") {
+        return {
+          name: "Estrategia de recuperación crediticia",
+          description: "El foco es ordenar pagos, evitar atrasos y mejorar tu perfil para volver a calificar."
+        };
+      }
+
+      return {
+        name: "Estrategia de ataque focalizado",
+        description: "Pagás mínimos en todas las deudas y concentrás el extra en una sola deuda prioritaria."
+      };
+    }
+
+    function buildPlan(user, debts, freeCashFlow, risk, priority, strategy) {
+      const plan = [];
+      const dont = [];
+
+      if (freeCashFlow < 0) {
+        plan.push("Tu primer objetivo es cerrar el déficit mensual. Hoy tus ingresos no cubren gastos + mínimos.");
+        plan.push("Antes de pagar extra, necesitás recortar gastos, renegociar cuotas o conseguir más aire mensual.");
+      }
+
+      if (priority.debt.status === "mora") {
+        plan.push(`Contactá primero a ${priority.debt.name} para regularizar o negociar la mora.`);
+      }
+
+      if (priority.debt.status === "atraso") {
+        plan.push(`Regularizá primero ${priority.debt.name} para evitar que pase a mora.`);
+      }
+
+      plan.push("Pagá mínimos o cuotas en todas las demás deudas para no empeorar el sistema.");
+      plan.push(`Concentrá todo el dinero extra disponible en: ${priority.debt.name}.`);
+      plan.push("No repartas el pago extra entre varias deudas. Eso parece ordenado, pero retrasa el avance.");
+
+      if (user.goal === "volver_credito") {
+        plan.push("Evitá nuevas consultas de crédito durante 60 a 90 días.");
+        plan.push("No tomes nueva deuda hasta estabilizar pagos y bajar utilización.");
+      }
+
+      if (user.goal === "salir_deudas") {
+        plan.push("Cada ingreso extra que recibas debe ir directo a la deuda prioritaria.");
+      }
+
+      dont.push("No saques otro préstamo para tapar cuotas si tu flujo mensual no cierra.");
+      dont.push("No uses más tarjetas mientras estás pagando mínimos.");
+      dont.push("No pagues un poco en todas si ya definiste una deuda foco.");
+      dont.push("No vuelvas a intentar crédito inmediatamente si tu reporte muestra mora o atrasos.");
+
+      return { plan, dont };
+    }
+
+    function formatMoney(value) {
+      return "$" + Number(value).toLocaleString("es-UY");
+    }
+
+    function generatePlan() {
+      const user = {
+        income: Number(document.getElementById("income").value || 0),
+        expenses: Number(document.getElementById("expenses").value || 0),
+        extra: Number(document.getElementById("extra").value || 0),
+        goal: document.getElementById("goal").value,
+        creditScore: Number(document.getElementById("creditScore").value || 0),
+        equifaxMora: document.getElementById("equifaxMora").value,
+        creditChecks: document.getElementById("creditChecks").value
+      };
+
+      const debts = getDebts();
+
+      if (!user.income || debts.length === 0) {
+        alert("Cargá ingreso mensual y al menos una deuda.");
+        return;
+      }
+
+      const totalDebt = debts.reduce((sum, d) => sum + d.balance, 0);
+      const totalMinimums = debts.reduce((sum, d) => sum + d.minimum, 0);
+      const freeCashFlow = user.income - user.expenses - totalMinimums;
+      const paymentCapacity = totalMinimums + user.extra;
+
+      const risk = calculateRisk(user, debts, freeCashFlow);
+      const priority = choosePriorityDebt(debts, user);
+      const strategy = chooseStrategy(freeCashFlow, risk, user);
+      const output = buildPlan(user, debts, freeCashFlow, risk, priority, strategy);
+
+      const result = document.getElementById("result");
+
+      result.innerHTML = `
+        <h2>Tu diagnóstico Credizona Reset</h2>
+
+        <div class="highlight">
+          <strong>Nivel de riesgo:</strong> ${risk.level}<br>
+          <strong>Puntaje interno:</strong> ${risk.score}
+        </div>
+
+        <p><strong>Deuda total:</strong> ${formatMoney(totalDebt)}</p>
+        <p><strong>Total de mínimos/cuotas:</strong> ${formatMoney(totalMinimums)}</p>
+        <p><strong>Flujo libre después de mínimos:</strong> 
+          <span class="${freeCashFlow < 0 ? 'warning' : 'ok'}">${formatMoney(freeCashFlow)}</span>
+        </p>
+        <p><strong>Capacidad total de pago mensual:</strong> ${formatMoney(paymentCapacity)}</p>
+
+        <h2>Problema principal detectado</h2>
+        <p>${strategy.description}</p>
+
+        <h2>Deuda prioritaria</h2>
+        <div class="highlight">
+          <strong>${priority.debt.name}</strong><br>
+          Método: ${priority.method}<br>
+          Saldo: ${formatMoney(priority.debt.balance)}<br>
+          Pago mínimo/cuota: ${formatMoney(priority.debt.minimum)}<br>
+          Tasa: ${priority.debt.rate ? priority.debt.rate + "% mensual" : "No informada"}<br>
+          Estado: ${priority.debt.status}
+        </div>
+
+        <p><strong>Por qué:</strong> ${priority.reason}</p>
+
+        <h2>Tu plan de acción</h2>
+        <ul>
+          ${output.plan.map(item => `<li>${item}</li>`).join("")}
+        </ul>
+
+        <h2>Qué NO hacer</h2>
+        <ul>
+          ${output.dont.map(item => `<li>${item}</li>`).join("")}
+        </ul>
+
+        <h2>Siguiente paso recomendado</h2>
+        <p>
+          En los próximos 30 días, tu foco debe ser ejecutar este plan sin abrir nuevas deudas.
+          Después de ese período, conviene volver a evaluar tu perfil para decidir si estás en condiciones de intentar crédito nuevamente.
+        </p>
+      `;
+
+      result.style.display = "block";
+      result.scrollIntoView({ behavior: "smooth" });
+    }
+
+    addDebt();
+  </script>
+</body>
+</html>
